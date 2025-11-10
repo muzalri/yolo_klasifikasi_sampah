@@ -1,0 +1,8 @@
+# Example Ultralytics YAML for detection (COCO-like structure)
+path: data/images  # image root (images/train, images/val)
+train: train
+val: val
+nc: 2
+names: ['organic','inorganic']
+
+# If you use labels in YOLO TXT format, put them under data/labels/train and data/labels/val

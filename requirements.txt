@@ -1,0 +1,15 @@
+ultralytics>=8.0.0
+opencv-python
+pandas
+scikit-learn
+PyYAML
+
+# optional (for annotation / viewing)
+matplotlib
+tqdm
+fastapi
+uvicorn[standard]
+python-multipart
+pillow
+numpy
+kagglehub

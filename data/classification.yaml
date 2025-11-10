@@ -1,0 +1,7 @@
+path: data\images
+train: train
+val: val
+nc: 2
+names:
+- O
+- R

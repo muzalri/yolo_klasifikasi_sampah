@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>🗑️ Deteksi Sampah AI</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      color: #333;
+    }
+
+    .header {
+      text-align: center;
+      color: white;
+      margin-bottom: 20px;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .header h1 {
+      font-size: 28px;
+      margin-bottom: 5px;
+    }
+
+    .header p {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    .container {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+      overflow: hidden;
+      max-width: 640px;
+      width: 100%;
+    }
+
+    .video-container {
+      position: relative;
+      width: 100%;
+      background: #000;
+      min-height: 60vh;
+      max-height: 70vh;
+      overflow: hidden;
+    }
+    
+    @media (max-width: 768px) {
+      .video-container {
+        min-height: 65vh;
+        max-height: 75vh;
+      }
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    canvas {
+      display: none;
+    }
+
+    #overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .result-overlay {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: linear-gradient(to top, rgba(0,0,0,0.9), transparent);
+      padding: 30px 20px 20px;
+      color: white;
+      transform: translateY(100%);
+      transition: transform 0.3s ease;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .result-overlay.show {
+      transform: translateY(0);
+    }
+
+    .result-type {
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .result-icon {
+      font-size: 32px;
+    }
+
+    .result-label {
+      font-size: 24px;
+      font-weight: bold;
+      margin-bottom: 5px;
+    }
+
+    .result-confidence {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    .confidence-bar {
+      width: 100%;
+      height: 6px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 3px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+
+    .confidence-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #4ade80, #22c55e);
+      border-radius: 3px;
+      transition: width 0.3s ease;
+    }
+
+    .controls {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+      z-index: 20;
+      background: white;
+    }
+
+    .btn {
+      padding: 15px 30px;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+      box-shadow: 0 2px 10px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-primary.active {
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+      box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4);
+    }
+
+    .btn-secondary {
+      background: #f3f4f6;
+      color: #374151;
+      border: 2px solid #e5e7eb;
+    }
+
+    .btn-secondary:active {
+      background: #e5e7eb;
+    }
+
+    .file-input-wrapper {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .file-input-wrapper input[type="file"] {
+      position: absolute;
+      left: -9999px;
+    }
+
+    .status {
+      text-align: center;
+      padding: 12px;
+      background: #f9fafb;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #6b7280;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .status.active {
+      background: #dbeafe;
+      color: #1e40af;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(30, 64, 175, 0.3);
+      border-radius: 50%;
+      border-top-color: #1e40af;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .placeholder {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      color: white;
+      opacity: 0.6;
+    }
+
+    .placeholder-icon {
+      font-size: 48px;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🗑️ Deteksi Sampah AI</h1>
+    <p>Klasifikasi Sampah Organik & Anorganik</p>
+  </div>
+
+  <div class="container">
+    <div class="video-container">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="canvas"></canvas>
+      <canvas id="overlay"></canvas>
+      
+      <div class="placeholder" id="placeholder">
+        <div class="placeholder-icon">📸</div>
+        <div>Klik "Mulai Kamera" untuk memulai</div>
+      </div>
+
+      <div class="result-overlay" id="resultOverlay">
+        <div class="result-type">
+          <span class="result-icon" id="resultIcon">🔍</span>
+          <span id="resultTypeText">Mendeteksi...</span>
+        </div>
+        <div class="result-label" id="resultLabel">-</div>
+        <div class="result-confidence" id="resultConfidence">Confidence: -</div>
+        <div class="confidence-bar">
+          <div class="confidence-fill" id="confidenceFill" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-primary" id="startBtn">
+        <span>📷</span>
+        <span>Mulai Kamera</span>
+      </button>
+
+      <div class="file-input-wrapper">
+        <input type="file" id="fileInput" accept="image/*" capture="environment">
+        <button class="btn btn-secondary" onclick="document.getElementById('fileInput').click()">
+          <span>📤</span>
+          <span>Upload Gambar</span>
+        </button>
+      </div>
+
+      <div class="status" id="status">
+        <span>✨</span>
+        <span id="statusText">Siap untuk deteksi</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const overlay = document.getElementById('overlay');
+    const startBtn = document.getElementById('startBtn');
+    const fileInput = document.getElementById('fileInput');
+    const status = document.getElementById('status');
+    const statusText = document.getElementById('statusText');
+    const resultOverlay = document.getElementById('resultOverlay');
+    const resultTypeText = document.getElementById('resultTypeText');
+    const resultIcon = document.getElementById('resultIcon');
+    const resultLabel = document.getElementById('resultLabel');
+    const resultConfidence = document.getElementById('resultConfidence');
+    const confidenceFill = document.getElementById('confidenceFill');
+    const placeholder = document.getElementById('placeholder');
+
+    let streaming = false;
+    let animationFrame = null;
+
+    // Label mapping
+    const labelInfo = {
+      'O': {
+        name: 'ORGANIK',
+        icon: '🌿',
+        description: 'Sampah yang dapat terurai secara alami',
+        examples: 'Sisa makanan, daun, kulit buah',
+        color: 'rgba(16, 185, 129, 0.95)'
+      },
+      'R': {
+        name: 'ANORGANIK (Recyclable)',
+        icon: '♻️',
+        description: 'Sampah yang dapat didaur ulang',
+        examples: 'Plastik, kertas, kaleng, botol',
+        color: 'rgba(59, 130, 246, 0.95)'
+      }
+    };
+
+    async function startCamera() {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Browser tidak mendukung akses kamera. Gunakan Chrome atau Firefox.');
+        }
+        
+        statusText.innerHTML = '<span class="spinner"></span> Mengakses kamera...';
+        status.classList.add('active');
+
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+          video: { 
+            facingMode: 'environment',
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }, 
+          audio: false 
+        });
+        
+        video.srcObject = stream;
+        await video.play();
+        streaming = true;
+        
+        video.addEventListener('loadedmetadata', () => {
+          overlay.width = video.videoWidth;
+          overlay.height = video.videoHeight;
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          placeholder.style.display = 'none';
+        });
+        
+        statusText.textContent = '🎥 Kamera aktif - Mendeteksi...';
+        startBtn.classList.add('active');
+        startBtn.innerHTML = '<span>⏹️</span><span>Stop Kamera</span>';
+        
+        loopSend();
+      } catch (e) {
+        console.error('Camera error:', e);
+        statusText.textContent = '❌ ' + e.message;
+        status.classList.remove('active');
+        alert('Gagal mengakses kamera!\n\n' + e.message);
+      }
+    }
+
+    function stopCamera() {
+      if (video.srcObject) {
+        const tracks = video.srcObject.getTracks();
+        tracks.forEach(track => track.stop());
+      }
+      streaming = false;
+      if (animationFrame) {
+        clearTimeout(animationFrame);
+      }
+      statusText.textContent = '⏸️ Kamera dihentikan';
+      status.classList.remove('active');
+      startBtn.classList.remove('active');
+      startBtn.innerHTML = '<span>📷</span><span>Mulai Kamera</span>';
+      resultOverlay.classList.remove('show');
+      placeholder.style.display = 'block';
+    }
+
+    async function sendFrame() {
+      if (!streaming) return null;
+      
+      const w = video.videoWidth;
+      const h = video.videoHeight;
+      canvas.width = w;
+      canvas.height = h;
+      overlay.width = w;
+      overlay.height = h;
+      
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, w, h);
+      
+      return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    }
+
+    async function loopSend() {
+      if (!streaming) return;
+      
+      try {
+        const blob = await sendFrame();
+        if (!blob) {
+          animationFrame = setTimeout(loopSend, 200);
+          return;
+        }
+        
+        const fd = new FormData();
+        fd.append('image', blob, 'frame.jpg');
+        
+        const res = await fetch('/predict', { method: 'POST', body: fd });
+        
+        if (!res.ok) {
+          statusText.textContent = '⚠️ Server error: ' + res.status;
+          animationFrame = setTimeout(loopSend, 1000);
+          return;
+        }
+        
+        const data = await res.json();
+        displayResult(data);
+        
+      } catch (e) {
+        console.error(e);
+        statusText.textContent = '⚠️ Error: ' + e.message;
+      }
+      
+      animationFrame = setTimeout(loopSend, 500);
+    }
+
+    function displayResult(data) {
+      if (data.type === 'classification') {
+        const info = labelInfo[data.label] || { 
+          name: data.label, 
+          icon: '🗑️', 
+          color: 'rgba(107, 114, 128, 0.95)' 
+        };
+        const confidence = Math.round(data.confidence * 100);
+        
+        resultIcon.textContent = info.icon;
+        resultTypeText.textContent = info.name;
+        resultLabel.textContent = info.name;
+        resultConfidence.textContent = `Confidence: ${confidence}%`;
+        confidenceFill.style.width = confidence + '%';
+        
+        // Color based on type
+        resultOverlay.style.background = `linear-gradient(to top, ${info.color}, transparent)`;
+        
+        resultOverlay.classList.add('show');
+        statusText.textContent = `✅ ${info.name} (${confidence}%)`;
+      }
+    }
+
+    startBtn.onclick = async () => {
+      if (!streaming) {
+        await startCamera();
+      } else {
+        stopCamera();
+      }
+    };
+
+    fileInput.onchange = async () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      
+      try {
+        statusText.innerHTML = '<span class="spinner"></span> Menganalisis...';
+        status.classList.add('active');
+        
+        const fd = new FormData();
+        fd.append('image', file);
+        
+        const res = await fetch('/predict', { method: 'POST', body: fd });
+        if (!res.ok) throw new Error('Server error: ' + res.status);
+        
+        const data = await res.json();
+        
+        if (data.type === 'classification') {
+          const info = labelInfo[data.label] || { 
+            name: data.label, 
+            icon: '🗑️',
+            description: 'Unknown',
+            examples: '-'
+          };
+          const confidence = Math.round(data.confidence * 100);
+          
+          statusText.textContent = `✅ ${info.name} (${confidence}%)`;
+          
+          // Show detailed info
+          setTimeout(() => {
+            alert(`🎯 Hasil Deteksi\n\n` +
+                  `Jenis: ${info.name}\n` +
+                  `Confidence: ${confidence}%\n\n` +
+                  `📝 ${info.description}\n` +
+                  `Contoh: ${info.examples}`);
+          }, 300);
+        }
+        
+        status.classList.remove('active');
+      } catch (e) {
+        console.error(e);
+        statusText.textContent = '❌ Error: ' + e.message;
+        status.classList.remove('active');
+        alert('Error: ' + e.message);
+      }
+    };
+  </script>
+
+</body>
+</html>
